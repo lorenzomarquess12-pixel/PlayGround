@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#070a0c">
+  <title>VÉU // PROTOCOLO CARNIÇAL</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23070a0c'/%3E%3Cpath d='M12 14h10l10 26 10-26h10L36 54h-8z' fill='%23d9252b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="./css/style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/"
+      }
+    }
+  </script>
+</head>
+<body>
+<div id="app">
+  <canvas id="game" aria-label="Visão do jogo"></canvas>
+
+  <!-- efeitos de tela -->
+  <div id="fx-vignette"></div>
+  <div id="fx-damage"></div>
+  <div id="fx-lowhealth"></div>
+  <div id="fx-blood"></div>
+  <div id="scope-overlay" aria-hidden="true">
+    <div class="scope-glass"></div>
+    <div class="scope-h"></div>
+    <div class="scope-v"></div>
+    <div class="scope-reticle"></div>
+    <div class="scope-range">RANGE // 100M</div>
+  </div>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="hud-brief">
+      <div class="brand-mini"><span class="bm-mark">VÉU</span><span class="bm-sub">PROTOCOLO CARNIÇAL</span></div>
+      <div id="zone-label">PÁTIO EXTERNO</div>
+      <div id="objective-panel">
+        <div class="panel-cap">OBJETIVO ATUAL</div>
+        <div id="objective-title">INFILTRAR O COMPLEXO</div>
+        <div id="objective-sub">Atravesse o pátio em direção ao portão principal</div>
+        <div id="objective-list"></div>
+      </div>
+      <div id="alert-status"><span class="alert-dot"></span><span id="alert-text">INFILTRAÇÃO</span></div>
+    </div>
+
+    <div id="hud-top-center">
+      <canvas id="compass" width="720" height="54"></canvas>
+      <div id="boss-bar" class="hidden">
+        <div class="boss-head"><span class="boss-name">CARNIÇAL</span><span class="boss-sub">ABERRAÇÃO CLASSE 5 // NINHO</span></div>
+        <div class="boss-track"><div id="boss-fill"></div></div>
+      </div>
+    </div>
+
+    <div id="hud-right">
+      <div class="minimap-card">
+        <div class="minimap-head"><span>TÁTICO</span><span id="score-val">000000</span></div>
+        <canvas id="minimap" width="420" height="560"></canvas>
+        <div class="minimap-foot"><span id="map-zone">PÁTIO</span><span id="coord-val">X 0.0 / Z 45.3</span></div>
+      </div>
+      <div id="killfeed"></div>
+    </div>
+
+    <div id="hud-vitals">
+      <div class="vital-block">
+        <div class="vital-num" id="health-num">100</div>
+        <div class="vital-info"><div class="vital-label">VITALIDADE</div><div class="bar"><div id="health-fill"></div></div></div>
+      </div>
+      <div class="vital-block armor">
+        <div class="vital-num" id="armor-num">75</div>
+        <div class="vital-info"><div class="vital-label">PLACAS</div><div class="bar"><div id="armor-fill"></div></div></div>
+      </div>
+    </div>
+
+    <div id="hud-weapon">
+      <div class="weapon-top"><span id="weapon-class">FUZIL</span><span id="weapon-mode">AUTO</span></div>
+      <div id="weapon-name">M16A4 Relíquia</div>
+      <div class="ammo-row"><span id="ammo-mag">30</span><span class="ammo-slash">/</span><span id="ammo-res">210</span></div>
+      <div id="reload-bar"><div id="reload-fill"></div></div>
+      <div id="slots"></div>
+    </div>
+
+    <div id="crosshair">
+      <span class="ch ch-t"></span><span class="ch ch-b"></span><span class="ch ch-l"></span><span class="ch ch-r"></span><span class="ch-dot"></span>
+    </div>
+    <div id="hitmarker"><span></span><span></span><span></span><span></span></div>
+
+    <div id="interact" class="hidden"><span class="key">E</span><span id="interact-text">EXTRAIR NÚCLEO</span></div>
+
+    <div id="zone-banner"><div class="zb-line"></div><div id="zone-banner-title"></div><div id="zone-banner-sub"></div></div>
+
+    <div id="radio">
+      <div class="radio-head"><span class="radio-icon"></span>COMANDO VÉU <span class="radio-freq">// CANAL 7</span></div>
+      <div id="radio-text"></div>
+    </div>
+
+    <div id="damage-dirs"></div>
+    <div id="lowammo-warn">MUNIÇÃO CRÍTICA // [R] RECARREGAR</div>
+  </div>
+
+  <!-- TELA DE CARREGAMENTO -->
+  <div id="loading" class="screen">
+    <div class="load-wrap">
+      <div class="load-mark">VÉU</div>
+      <div class="load-sub">PROTOCOLO CARNIÇAL</div>
+      <div class="load-bar"><div id="load-fill"></div></div>
+      <div id="load-text">INICIALIZANDO SISTEMAS...</div>
+    </div>
+  </div>
+
+  <!-- MENU PRINCIPAL -->
+  <div id="menu" class="screen hidden">
+    <div class="menu-shade"></div>
+    <div class="menu-content">
+      <div class="menu-eyebrow"><span class="red-dot"></span> OPERAÇÃO VÉU // ARQUIVO 07 <span class="eyebrow-dim">// ACESSO CONCEDIDO</span></div>
+      <h1 class="menu-logo">VÉU</h1>
+      <div class="menu-title">PROTOCOLO <b>CARNIÇAL</b></div>
+      <p class="menu-blurb">Você é o último agente infiltrado no Complexo VÉU. Abaixo, algo que a ciência oficial jura não existir. Recupere os três núcleos de pesquisa, sobreviva ao que eles criaram e saia antes que o complexo desperte por completo.</p>
+      <nav class="menu-actions">
+        <button id="btn-start" class="btn btn-primary">
+          <span class="btn-tag">01</span>
+          <span class="btn-body"><span class="btn-label">INICIAR MISSÃO</span><span class="btn-sub">INFILTRAÇÃO // 3 NÚCLEOS // EXTRAÇÃO</span></span>
+          <span class="btn-arrow">→</span>
+        </button>
+        <button id="btn-arsenal" class="btn">
+          <span class="btn-tag">02</span>
+          <span class="btn-body"><span class="btn-label">ARSENAL</span><span class="btn-sub"><span id="menu-weapon-count">30</span> ARMAS DISPONÍVEIS // MONTE SEU LOADOUT</span></span>
+          <span class="btn-arrow">→</span>
+        </button>
+        <button id="btn-help" class="btn">
+          <span class="btn-tag">03</span>
+          <span class="btn-body"><span class="btn-label">COMO JOGAR</span><span class="btn-sub">CONTROLES // DICAS DE SOBREVIVÊNCIA</span></span>
+          <span class="btn-arrow">→</span>
+        </button>
+      </nav>
+      <div class="menu-foot">
+        <span>WEBGL 2 // PROCEDURAL // SEM ASSETS EXTERNOS</span>
+        <span>TECLADO + MOUSE · TOQUE</span>
+      </div>
+    </div>
+    <aside class="menu-dossier">
+      <div class="dossier-head"><span>DOSSIÊ DA OPERAÇÃO</span><span class="tag-danger">NÍVEL 5</span></div>
+      <div class="dossier-row"><span>ALVO</span><b>Complexo VÉU — Unidade 07</b></div>
+      <div class="dossier-row"><span>OBJETIVO</span><b>Extrair 3 núcleos de pesquisa</b></div>
+      <div class="dossier-row"><span>AMEAÇAS</span><b>Sentinelas VÉU, aberrações e o CARNIÇAL</b></div>
+      <div class="dossier-grid">
+        <div><strong>30</strong><span>ARMAS</span></div>
+        <div><strong>19</strong><span>HOSTIS</span></div>
+        <div><strong>03</strong><span>NÚCLEOS</span></div>
+        <div><strong>01</strong><span>EXTRAÇÃO</span></div>
+      </div>
+      <div class="dossier-note">“ELES OUVEM VOCÊS.”<small>— pichado na parede do Laboratório B</small></div>
+    </aside>
+  </div>
+
+  <!-- ARSENAL -->
+  <div id="arsenal" class="screen hidden">
+    <div class="arsenal-shell">
+      <header class="arsenal-head">
+        <div>
+          <div class="eyebrow">ARSENAL VÉU // <span id="arsenal-count">30</span> ARMAS</div>
+          <h2>SELEÇÃO DE EQUIPAMENTO</h2>
+        </div>
+        <button id="btn-arsenal-close" class="btn-ghost">← VOLTAR</button>
+      </header>
+      <div class="slot-bar">
+        <div class="slot-label">SLOTS DE CAMPO <small>escolha um slot e clique em uma arma para equipar</small></div>
+        <div id="slot-picker"></div>
+      </div>
+      <div class="arsenal-tabs" id="arsenal-tabs"></div>
+      <div class="arsenal-grid" id="arsenal-grid"></div>
+      <footer class="arsenal-foot">
+        <span>ARSENAL PROCEDURAL // BALÍSTICA, RECUO E MUNIÇÃO PRÓPRIOS PARA CADA ARMA</span>
+        <button id="btn-arsenal-done" class="btn btn-primary btn-compact"><span class="btn-body"><span class="btn-label">CONFIRMAR LOADOUT</span></span></button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- COMO JOGAR -->
+  <div id="help" class="screen hidden">
+    <div class="modal help-modal">
+      <div class="eyebrow">MANUAL DE CAMPO // AGENTE 07</div>
+      <h2>COMO JOGAR</h2>
+      <div class="help-grid">
+        <div class="help-col">
+          <h3>OBJETIVO</h3>
+          <p>Atravesse o pátio, entre no Complexo VÉU e recupere os <b>três núcleos de pesquisa</b>: Alfa e Beta, nos laboratórios, e Ômega, no setor de contenção.</p>
+          <p>Extrair o Núcleo Ômega desperta o <b>CARNIÇAL</b>. Elimine a criatura e retorne ao portão traseiro do pátio para a extração.</p>
+          <h3>DICAS</h3>
+          <ul>
+            <li>Armas com supressor fazem menos barulho e alertam menos inimigos.</li>
+            <li>Disparos na cabeça causam dano crítico e podem decapitar alvos.</li>
+            <li>Fogo queima aberrações continuamente — e o CARNIÇAL tem um ponto fraco brilhante no peito.</li>
+            <li>Agache para melhorar a precisão e reduzir o ruído dos passos.</li>
+            <li>O <b>Arsenal</b> permite trocar as 6 armas do seu loadout entre 30 opções.</li>
+          </ul>
+        </div>
+        <div class="help-col">
+          <h3>CONTROLES — TECLADO E MOUSE</h3>
+          <div class="keys">
+            <div><kbd>W A S D</kbd><span>Mover</span></div>
+            <div><kbd>MOUSE</kbd><span>Mirar</span></div>
+            <div><kbd>CLIQUE ESQ.</kbd><span>Atirar</span></div>
+            <div><kbd>CLIQUE DIR.</kbd><span>Mira / luneta</span></div>
+            <div><kbd>R</kbd><span>Recarregar</span></div>
+            <div><kbd>1 — 6</kbd><span>Trocar de arma</span></div>
+            <div><kbd>SHIFT</kbd><span>Correr</span></div>
+            <div><kbd>CTRL / C</kbd><span>Agachar</span></div>
+            <div><kbd>ESPAÇO</kbd><span>Pular</span></div>
+            <div><kbd>E</kbd><span>Interagir / extrair</span></div>
+            <div><kbd>RODA</kbd><span>Próxima arma</span></div>
+            <div><kbd>ESC</kbd><span>Pausar</span></div>
+          </div>
+          <h3>CONTROLES — TOQUE</h3>
+          <p>Use o analógico à esquerda para mover, arraste o lado direito para olhar e os botões à direita para atirar, mirar, recarregar, pular, agachar, trocar de arma e interagir.</p>
+        </div>
+      </div>
+      <div class="modal-actions"><button id="btn-help-close" class="btn btn-primary btn-compact"><span class="btn-body"><span class="btn-label">ENTENDIDO</span></span></button></div>
+    </div>
+  </div>
+
+  <!-- PAUSA -->
+  <div id="pause" class="screen hidden">
+    <div class="modal pause-modal">
+      <div class="eyebrow">OPERAÇÃO EM ESPERA</div>
+      <h2>PAUSA</h2>
+      <div class="pause-grid">
+        <div class="pause-btns">
+          <button id="btn-resume" class="btn btn-primary btn-compact"><span class="btn-body"><span class="btn-label">RETOMAR MISSÃO</span><span class="btn-sub">Voltar ao campo</span></span></button>
+          <button id="btn-pause-arsenal" class="btn btn-compact"><span class="btn-body"><span class="btn-label">ARSENAL</span><span class="btn-sub">Trocar loadout</span></span></button>
+          <button id="btn-pause-restart" class="btn btn-compact"><span class="btn-body"><span class="btn-label">REINICIAR MISSÃO</span><span class="btn-sub">Começar do portão</span></span></button>
+          <button id="btn-pause-menu" class="btn btn-compact"><span class="btn-body"><span class="btn-label">SAIR PARA O MENU</span><span class="btn-sub">Abandonar operação</span></span></button>
+        </div>
+        <div class="pause-settings">
+          <h3>AJUSTES</h3>
+          <label class="range-row"><span>Sensibilidade do mouse</span><input id="set-sens" type="range" min="0.35" max="2.5" step="0.05" value="1"><b id="set-sens-val">1.00</b></label>
+          <label class="range-row"><span>Volume geral</span><input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.7"><b id="set-vol-val">70%</b></label>
+          <label class="range-row"><span>Qualidade gráfica</span>
+            <select id="set-quality"><option value="auto">Automática</option><option value="high">Alta</option><option value="medium">Média (mais FPS)</option></select><b></b>
+          </label>
+          <label class="check-row"><input id="set-mute" type="checkbox"><span>Silenciar áudio</span></label>
+          <div class="settings-note">As alterações são aplicadas imediatamente e salvas neste navegador.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MORTE -->
+  <div id="death" class="screen hidden">
+    <div class="modal end-modal death-modal">
+      <div class="eyebrow danger">SINAL VITAL PERDIDO // AGENTE 07</div>
+      <h2>VOCÊ FOI <b>ABATIDO</b></h2>
+      <p class="end-sub">O complexo continua funcionando. Ainda há tempo de tentar de novo.</p>
+      <div class="end-stats" id="death-stats"></div>
+      <div class="modal-actions">
+        <button id="btn-retry" class="btn btn-primary btn-compact"><span class="btn-body"><span class="btn-label">REINICIAR MISSÃO</span></span></button>
+        <button id="btn-death-menu" class="btn-ghost">MENU PRINCIPAL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- VITÓRIA -->
+  <div id="victory" class="screen hidden">
+    <div class="modal end-modal victory-modal">
+      <div class="eyebrow success">EXTRAÇÃO CONFIRMADA // AGENTE 07 A SALVO</div>
+      <h2>OPERAÇÃO <b>CONCLUÍDA</b></h2>
+      <p class="end-sub">Os núcleos estão fora do complexo. O que quer que o VÉU tenha criado, você deixou para trás — por enquanto.</p>
+      <div class="rank-wrap"><div class="rank-ring"><span id="rank-letter">S</span></div><div class="rank-info"><strong id="victory-title">CARNICEIRO LENDÁRIO</strong><span id="victory-score">PONTUAÇÃO FINAL 000000</span></div></div>
+      <div class="end-stats" id="victory-stats"></div>
+      <div class="modal-actions">
+        <button id="btn-again" class="btn btn-primary btn-compact"><span class="btn-body"><span class="btn-label">JOGAR NOVAMENTE</span></span></button>
+        <button id="btn-victory-arsenal" class="btn-ghost">ARSENAL</button>
+        <button id="btn-victory-menu" class="btn-ghost">MENU PRINCIPAL</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROMPT DE CAPTURA DO MOUSE -->
+  <div id="lock-overlay" class="hidden"><div class="lock-card"><span class="lock-icon">◎</span><b>CLIQUE PARA CAPTURAR O MOUSE</b><small>Pressione ESC para pausar</small></div></div>
+
+  <!-- CONTROLES DE TOQUE -->
+  <div id="touch" class="hidden">
+    <div id="look-zone"></div>
+    <div id="joy-zone"><div id="joy-base"><div id="joy-knob"></div></div><span class="joy-label">MOVER</span></div>
+    <div class="touch-btns">
+      <button id="t-fire" class="tbtn t-fire">FOGO</button>
+      <button id="t-aim" class="tbtn t-aim">MIRA</button>
+      <button id="t-reload" class="tbtn">REC</button>
+      <button id="t-jump" class="tbtn">PULO</button>
+      <button id="t-crouch" class="tbtn">AGACH.</button>
+      <button id="t-switch" class="tbtn">TROCA</button>
+      <button id="t-interact" class="tbtn t-interact hidden">USAR</button>
+      <button id="t-pause" class="tbtn t-pause">II</button>
+    </div>
+  </div>
+</div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>
